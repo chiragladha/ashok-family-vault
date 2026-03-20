@@ -41,7 +41,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 /* ── HERO ── */
 .hero{padding:32px 0 0;text-align:center}
 
-.family-photo-wrap{position:relative;width:min(340px,85vw);margin:0 auto 24px;border-radius:24px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.07)}
+.family-photo-wrap{position:relative;width:min(180px,50vw);margin:0 auto 20px;border-radius:18px;overflow:hidden;box-shadow:0 6px 28px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.07)}
 .family-photo-wrap img{width:100%;display:block;border-radius:24px}
 .photo-glow{position:absolute;inset:0;border-radius:24px;background:linear-gradient(180deg,transparent 50%,rgba(7,9,15,0.8));pointer-events:none}
 
@@ -99,7 +99,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 .cat-tag{font-size:9px;font-weight:600;padding:3px 7px;border-radius:6px;text-transform:uppercase;letter-spacing:0.6px;border:1px solid currentColor;flex-shrink:0;margin-top:2px;white-space:nowrap}
 
 /* OTP spotlight */
-.otp-box{background:linear-gradient(135deg,rgba(99,102,241,0.09),rgba(99,102,241,0.04));border:1px solid rgba(99,102,241,0.2);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.otp-box{background:linear-gradient(135deg,rgba(99,102,241,0.09),rgba(99,102,241,0.04));border:1px solid rgba(99,102,241,0.2);border-radius:12px;padding:10px 12px;margin-bottom:0}
 .otp-label{font-size:9px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:5px}
 .otp-who{display:flex;align-items:center;gap:7px;margin-bottom:4px}
 .otp-who-av{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;flex-shrink:0}
@@ -324,6 +324,7 @@ function render(){
   const q=document.getElementById('searchInput').value.toLowerCase().trim();
   grid.innerHTML='';
 
+  // Filter rows
   const filtered=DATA.filter(d=>{
     const mMatch=activeMember==='all'||d.spoc===activeMember||d.owner===activeMember;
     const cMatch=activeCat==='all'||d.cat===activeCat;
@@ -336,60 +337,73 @@ function render(){
     return mMatch&&cMatch&&qMatch;
   });
 
+  // Group by brand name — each brand = one card with multiple member rows
+  const grouped=[];
+  const seen={};
+  filtered.forEach(d=>{
+    if(!seen[d.brand]){
+      seen[d.brand]=true;
+      grouped.push({brand:d.brand, cat:d.cat, emoji:d.emoji, members:[]});
+    }
+    grouped.find(g=>g.brand===d.brand).members.push(d);
+  });
+
   document.getElementById('totalSubs').textContent=filtered.length;
-  document.getElementById('totalBrands').textContent=new Set(filtered.map(d=>d.brand)).size;
+  document.getElementById('totalBrands').textContent=grouped.length;
   document.getElementById('resultsInfo').innerHTML=filtered.length
-    ?`<strong>${filtered.length}</strong> memberships · <strong>${new Set(filtered.map(d=>d.brand)).size}</strong> brands`:'';
+    ?`<strong>${grouped.length}</strong> brands · <strong>${filtered.length}</strong> memberships`:'';
 
   if(!filtered.length){empty.style.display='block';return;}
   empty.style.display='none';
 
-  filtered.forEach((d,i)=>{
-    const cat=CAT[d.cat]||{label:d.cat,color:'#6b7280'};
-    const spocM=gm(d.spoc);
-    const ownerM=d.owner==='ALL'?null:gm(d.owner);
-    const phone=PHONE[d.spoc]||'';
-    const cross=d.spoc!==d.owner&&d.owner!=='ALL';
+  grouped.forEach((g,i)=>{
+    const cat=CAT[g.cat]||{label:g.cat,color:'#6b7280'};
+    // Use first member's colour for the logo bg
+    const firstSpoc=gm(g.members[0].spoc);
+
+    // Build member rows inside the card
+    const memberRowsHTML=g.members.map((d,mi)=>{
+      const spocM=gm(d.spoc);
+      const ownerM=d.owner==='ALL'?null:gm(d.owner);
+      const phone=PHONE[d.spoc]||'';
+      const cross=d.spoc!==d.owner&&d.owner!=='ALL';
+      const divider=mi>0?`<div style="height:1px;background:var(--border);margin:9px 0"></div>`:'';
+
+      const ownerBadge=d.owner==='ALL'
+        ?`<span class="owner-chip" style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);color:#f59e0b">★ All</span>`
+        :`<span class="owner-chip" style="background:${ownerM.bg};border:1px solid ${ownerM.color}44;color:${ownerM.color}">${ownerM.name}</span>`;
+
+      return `${divider}
+        <div class="otp-box" style="margin-bottom:0">
+          <div class="otp-label">OTP goes to</div>
+          <div class="otp-who">
+            <div class="otp-who-av" style="background:${spocM.bg};color:${spocM.color}">${spocM.key}</div>
+            <div class="otp-who-name">${spocM.name}</div>
+            ${ownerBadge}
+          </div>
+          <div class="otp-number">+91 ${phone}</div>
+          ${cross?`<div class="cross-alert">⚠️ Account is ${ownerM.name}'s — OTP goes to ${spocM.name}'s phone</div>`:''}
+        </div>`;
+    }).join('');
 
     const card=document.createElement('div');
     card.className='sub-card';
-    card.style.animationDelay=`${Math.min(i*0.022,0.4)}s`;
-
-    const ownerHTML=d.owner==='ALL'
-      ?`<span class="owner-chip" style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);color:#f59e0b">★ All</span>`
-      :`<span class="owner-chip" style="background:${ownerM.bg};border:1px solid ${ownerM.color}44;color:${ownerM.color}">${ownerM.name}</span>`;
-
-    const crossHTML=cross?`
-      <div class="cross-alert">
-        ⚠️ OTP → <b>${spocM.name}</b>'s phone, account under <b>${ownerM.name}</b>
-      </div>`:'';
+    card.style.animationDelay=`${Math.min(i*0.025,0.4)}s`;
 
     card.innerHTML=`
       <div class="card-strip" style="background:linear-gradient(90deg,${cat.color},${cat.color}66)"></div>
       <div class="card-body">
         <div class="card-top">
           <div class="brand-badge">
-            <div class="brand-logo" style="background:${spocM.bg}">${d.emoji}</div>
-            <div class="brand-name">${d.brand}</div>
+            <div class="brand-logo" style="background:${firstSpoc.bg}">${g.emoji}</div>
+            <div class="brand-name">${g.brand}</div>
           </div>
-          <div class="cat-tag" style="color:${cat.color};border-color:${cat.color}55;background:${cat.color}0f">${cat.label}</div>
-        </div>
-
-        <div class="otp-box">
-          <div class="otp-label">OTP goes to</div>
-          <div class="otp-who">
-            <div class="otp-who-av" style="background:${spocM.bg};color:${spocM.color}">${spocM.key}</div>
-            <div class="otp-who-name">${spocM.name}</div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+            <div class="cat-tag" style="color:${cat.color};border-color:${cat.color}55;background:${cat.color}0f">${cat.label}</div>
+            ${g.members.length>1?`<span style="font-size:10px;color:var(--muted)">${g.members.length} accounts</span>`:''}
           </div>
-          <div class="otp-number">+91 ${phone}</div>
         </div>
-
-        <div class="info-row">
-          <span class="info-icon">👤</span>
-          <span class="info-label">Account</span>
-          <span class="info-val">${ownerHTML}</span>
-        </div>
-        ${crossHTML}
+        ${memberRowsHTML}
       </div>
     `;
     grid.appendChild(card);
